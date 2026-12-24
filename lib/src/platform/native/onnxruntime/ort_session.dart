@@ -173,6 +173,14 @@ class OrtSession {
         outputNamePtrs,
         outputLength,
         outputPtrs);
+    // Run only reads the names during the call. Free them before the status
+    // check so that a failed run does not leak them either.
+    for (var i = 0; i < inputLength; ++i) {
+      malloc.free(inputNamePtrs[i]);
+    }
+    for (var i = 0; i < outputLength; ++i) {
+      malloc.free(outputNamePtrs[i]);
+    }
     OrtStatus.checkOrtStatus(statusPtr);
     final outputs = List<OrtValue?>.generate(outputLength, (index) {
       final ortValuePtr = outputPtrs[index];
