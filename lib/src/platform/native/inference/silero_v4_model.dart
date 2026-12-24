@@ -93,60 +93,66 @@ class SileroV4Model implements VadModel {
       inputNames['c']!: cOrt,
     };
 
-    final outputs = _session.run(runOptions, inputs);
-
-    // Safe to release inputs now - isolate creates its own copies
-    inputOrt.release();
-    srOrt.release();
-    hOrt.release();
-    cOrt.release();
-    runOptions.release();
+    final List<OrtValue?> outputs;
+    try {
+      outputs = _session.run(runOptions, inputs);
+    } finally {
+      // Release the inputs even when the run fails
+      inputOrt.release();
+      srOrt.release();
+      hOrt.release();
+      cOrt.release();
+      runOptions.release();
+    }
 
     final outputIdx = outputIndices['output']!;
     final hIdx = outputIndices['h']!;
     final cIdx = outputIndices['c']!;
 
-    // Check if we have the expected number of outputs
-    if (outputs.length < 3 ||
-        outputs[outputIdx] == null ||
-        outputs[hIdx] == null ||
-        outputs[cIdx] == null) {
-      throw Exception(
-          'Invalid model outputs: expected 3 outputs but got ${outputs.length}');
+    try {
+      // Check if we have the expected number of outputs
+      if (outputs.length < 3 ||
+          outputs[outputIdx] == null ||
+          outputs[hIdx] == null ||
+          outputs[cIdx] == null) {
+        throw Exception(
+            'Invalid model outputs: expected 3 outputs but got ${outputs.length}');
+      }
+
+      final speechProb =
+          (outputs[outputIdx]!.value as List<List<double>>)[0][0];
+
+      // Deep copy the state to avoid memory issues across isolates
+      final hideValue = outputs[hIdx]!.value as List<List<List<double>>>;
+      final cellValue = outputs[cIdx]!.value as List<List<List<double>>>;
+
+      _hide = List.generate(
+        hideValue.length,
+        (i) => List.generate(
+          hideValue[i].length,
+          (j) => Float32List.fromList(List<double>.from(hideValue[i][j])),
+        ),
+      );
+
+      _cell = List.generate(
+        cellValue.length,
+        (i) => List.generate(
+          cellValue[i].length,
+          (j) => Float32List.fromList(List<double>.from(cellValue[i][j])),
+        ),
+      );
+
+      return SpeechProbabilities(
+        isSpeech: speechProb,
+        notSpeech: 1.0 - speechProb,
+      );
+    } finally {
+      // The synchronous run leaves the output tensors to the caller; the
+      // isolate path returns proxies whose release is a no-op.
+      for (final output in outputs) {
+        output?.release();
+      }
     }
-
-    final speechProb = (outputs[outputIdx]!.value as List<List<double>>)[0][0];
-
-    // Deep copy the state to avoid memory issues across isolates
-    final hideValue = outputs[hIdx]!.value as List<List<List<double>>>;
-    final cellValue = outputs[cIdx]!.value as List<List<List<double>>>;
-
-    _hide = List.generate(
-      hideValue.length,
-      (i) => List.generate(
-        hideValue[i].length,
-        (j) => Float32List.fromList(List<double>.from(hideValue[i][j])),
-      ),
-    );
-
-    _cell = List.generate(
-      cellValue.length,
-      (i) => List.generate(
-        cellValue[i].length,
-        (j) => Float32List.fromList(List<double>.from(cellValue[i][j])),
-      ),
-    );
-
-    // The synchronous run leaves the output tensors to the caller; the
-    // isolate path returns proxies whose release is a no-op.
-    for (final output in outputs) {
-      output?.release();
-    }
-
-    return SpeechProbabilities(
-      isSpeech: speechProb,
-      notSpeech: 1.0 - speechProb,
-    );
   }
 
   @override

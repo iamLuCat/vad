@@ -155,7 +155,7 @@ class OrtSession {
       outputNamePtrs[i] = outputNames[i].toNativeUtf8().cast<ffi.Char>();
       outputPtrs[i] = ffi.nullptr;
     }
-    var statusPtr = OrtEnv.instance.ortApiPtr.ref.Run.asFunction<
+    final statusPtr = OrtEnv.instance.ortApiPtr.ref.Run.asFunction<
             bg.OrtStatusPtr Function(
                 ffi.Pointer<bg.OrtSession>,
                 ffi.Pointer<bg.OrtRunOptions>,
@@ -173,37 +173,53 @@ class OrtSession {
         outputNamePtrs,
         outputLength,
         outputPtrs);
-    // Run only reads the names during the call. Free them before the status
-    // check so that a failed run does not leak them either.
+    // Run only reads these during the call. Free them before the status check so
+    // that a failed run does not leak them either.
     for (var i = 0; i < inputLength; ++i) {
       malloc.free(inputNamePtrs[i]);
     }
     for (var i = 0; i < outputLength; ++i) {
       malloc.free(outputNamePtrs[i]);
     }
-    OrtStatus.checkOrtStatus(statusPtr);
-    final outputs = List<OrtValue?>.generate(outputLength, (index) {
-      final ortValuePtr = outputPtrs[index];
-      final onnxTypePtr = calloc<ffi.Int32>();
-      statusPtr = OrtEnv.instance.ortApiPtr.ref.GetValueType.asFunction<
+    calloc.free(inputNamePtrs);
+    calloc.free(inputPtrs);
+    calloc.free(outputNamePtrs);
+    try {
+      OrtStatus.checkOrtStatus(statusPtr);
+      return List<OrtValue?>.generate(
+          outputLength, (index) => _toTensor(outputPtrs[index]));
+    } catch (_) {
+      // The caller gets no outputs in this case, so release them here.
+      for (var i = 0; i < outputLength; ++i) {
+        if (outputPtrs[i] != ffi.nullptr) {
+          OrtEnv.instance.ortApiPtr.ref.ReleaseValue
+                  .asFunction<void Function(ffi.Pointer<bg.OrtValue>)>()(
+              outputPtrs[i]);
+        }
+      }
+      rethrow;
+    } finally {
+      calloc.free(outputPtrs);
+    }
+  }
+
+  static OrtValue _toTensor(ffi.Pointer<bg.OrtValue> ortValuePtr) {
+    final onnxTypePtr = calloc<ffi.Int32>();
+    try {
+      final statusPtr = OrtEnv.instance.ortApiPtr.ref.GetValueType.asFunction<
           bg.OrtStatusPtr Function(ffi.Pointer<bg.OrtValue>,
               ffi.Pointer<ffi.UnsignedInt>)>()(ortValuePtr, onnxTypePtr.cast());
       OrtStatus.checkOrtStatus(statusPtr);
       final onnxType = ONNXType.valueOf(onnxTypePtr.value);
-      calloc.free(onnxTypePtr);
-      if (onnxType == ONNXType.tensor) {
-        return OrtValueTensor(ortValuePtr);
-      } else {
+      if (onnxType != ONNXType.tensor) {
         // This should never happen with VAD models
         throw Exception(
             'Unexpected output type: $onnxType. VAD only produces tensors.');
       }
-    });
-    calloc.free(inputNamePtrs);
-    calloc.free(inputPtrs);
-    calloc.free(outputNamePtrs);
-    calloc.free(outputPtrs);
-    return outputs;
+      return OrtValueTensor(ortValuePtr);
+    } finally {
+      calloc.free(onnxTypePtr);
+    }
   }
 
   /// Performs inference asynchronously.

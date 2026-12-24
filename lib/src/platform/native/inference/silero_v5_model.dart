@@ -87,47 +87,53 @@ class SileroV5Model implements VadModel {
       inputNames['state']!: stateOrt,
     };
 
-    final outputs = _session.run(runOptions, inputs);
-
-    // Safe to release inputs now - isolate creates its own copies
-    inputOrt.release();
-    srOrt.release();
-    stateOrt.release();
-    runOptions.release();
+    final List<OrtValue?> outputs;
+    try {
+      outputs = _session.run(runOptions, inputs);
+    } finally {
+      // Release the inputs even when the run fails
+      inputOrt.release();
+      srOrt.release();
+      stateOrt.release();
+      runOptions.release();
+    }
 
     final outputIdx = outputIndices['output']!;
     final stateIdx = outputIndices['state']!;
 
-    // Check if we have the expected number of outputs
-    if (outputs.length < 2 ||
-        outputs[outputIdx] == null ||
-        outputs[stateIdx] == null) {
-      throw Exception(
-          'Invalid model outputs: expected 2 outputs but got ${outputs.length}');
+    try {
+      // Check if we have the expected number of outputs
+      if (outputs.length < 2 ||
+          outputs[outputIdx] == null ||
+          outputs[stateIdx] == null) {
+        throw Exception(
+            'Invalid model outputs: expected 2 outputs but got ${outputs.length}');
+      }
+
+      final speechProb =
+          (outputs[outputIdx]!.value as List<List<double>>)[0][0];
+
+      // Deep copy the state to avoid memory issues across isolates
+      final stateValue = outputs[stateIdx]!.value as List<List<List<double>>>;
+      _state = List.generate(
+        stateValue.length,
+        (i) => List.generate(
+          stateValue[i].length,
+          (j) => Float32List.fromList(List<double>.from(stateValue[i][j])),
+        ),
+      );
+
+      return SpeechProbabilities(
+        isSpeech: speechProb,
+        notSpeech: 1.0 - speechProb,
+      );
+    } finally {
+      // The synchronous run leaves the output tensors to the caller; the
+      // isolate path returns proxies whose release is a no-op.
+      for (final output in outputs) {
+        output?.release();
+      }
     }
-
-    final speechProb = (outputs[outputIdx]!.value as List<List<double>>)[0][0];
-
-    // Deep copy the state to avoid memory issues across isolates
-    final stateValue = outputs[stateIdx]!.value as List<List<List<double>>>;
-    _state = List.generate(
-      stateValue.length,
-      (i) => List.generate(
-        stateValue[i].length,
-        (j) => Float32List.fromList(List<double>.from(stateValue[i][j])),
-      ),
-    );
-
-    // The synchronous run leaves the output tensors to the caller; the
-    // isolate path returns proxies whose release is a no-op.
-    for (final output in outputs) {
-      output?.release();
-    }
-
-    return SpeechProbabilities(
-      isSpeech: speechProb,
-      notSpeech: 1.0 - speechProb,
-    );
   }
 
   @override
