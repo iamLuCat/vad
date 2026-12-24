@@ -1,0 +1,20 @@
+{
+  "package": "Microsoft.ML.OnnxRuntime",
+  "version": "1.22.0",
+  "publisher": "Microsoft",
+  "source_url": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.22.0/microsoft.ml.onnxruntime.1.22.0.nupkg",
+  "fetched_at": "2026-12-23T18:47:55+09:00",
+  "package_size": 121402697,
+  "package_sha512_base64": "zb3eqkL6hHPGzZgArsuTH9VWdUs4ooKTJHBXF6ZZfQsPvzModaAEv3u69zwtqKuwUJ/DPc8i+uKoyXMzdwqrPg==",
+  "package_signature": "Author signature: CN=Microsoft Corporation, issued by DigiCert Trusted G4 Code Signing RSA4096 SHA384 2021 CA1, signed 2025-05-09",
+  "archive": {
+    "path_in_package": "runtimes/ios/native/onnxruntime.xcframework.zip",
+    "file": "onnxruntime.xcframework.zip",
+    "sha256": "8a64917aecbb87ad49ca78f8a1e442f713ea633d8475e576369802fb2af6e767"
+  },
+  "binaries_sha256": {
+    "onnxruntime.xcframework/ios-arm64/onnxruntime.framework/onnxruntime": "2f9bd02b8fe919077e50705ea7255ab80bc63d856332efed213b9da4c0962696",
+    "onnxruntime.xcframework/ios-arm64_x86_64-simulator/onnxruntime.framework/onnxruntime": "7905c4df1fa68d16c82d7c021ba4c28206f07fd4722498026b736d074341dd7a",
+    "onnxruntime.xcframework/ios-arm64_x86_64-maccatalyst/onnxruntime.framework/Versions/A/onnxruntime": "e4026947466c0f0db6115617dd33b1b4a333eb9f51821fb636521d4663603e72"
+  }
+}

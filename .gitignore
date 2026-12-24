@@ -34,3 +34,5 @@ example/pubspec.lock
 
 .flutter-plugins
 .flutter-plugins-dependencies
+# Unpacked from onnxruntime.xcframework.zip by ios/vad.podspec
+/ios/onnxruntime/onnxruntime.xcframework/

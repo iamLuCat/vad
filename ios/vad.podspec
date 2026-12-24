@@ -2,6 +2,12 @@
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
 # Run `pod lib lint vad.podspec` to validate before publishing.
 #
+# ONNX Runtime comes from the official Microsoft.ML.OnnxRuntime NuGet package and is
+# bundled in ios/onnxruntime (see source.json), because the CocoaPods download host
+# (download.onnxruntime.ai) is not reliable: microsoft/onnxruntime issue 34408.
+require File.join(File.dirname(File.expand_path(__FILE__)), 'onnxruntime', 'unpack.rb')
+VadOnnxRuntime.unpack
+
 Pod::Spec.new do |s|
   s.name             = 'vad'
   s.version          = '0.0.6'
@@ -19,7 +25,12 @@ VAD is a cross-platform Voice Activity Detection system, allowing Flutter applic
   # `../src/*` so that the C sources can be shared among all target platforms.
   s.source           = { :path => '.' }
   s.dependency 'Flutter'
-  s.dependency 'onnxruntime-objc', '1.22.0'
+  s.vendored_frameworks = 'onnxruntime/onnxruntime.xcframework'
+  s.libraries = 'c++'
+  s.weak_frameworks = 'CoreML'
+  # Dart looks up OrtGetApiBase with DynamicLibrary.process(). Nothing in native code
+  # refers to it, so tell the linker to keep it.
+  s.user_target_xcconfig = { 'OTHER_LDFLAGS' => '$(inherited) -Wl,-u,_OrtGetApiBase' }
   s.platform = :ios, '15.1'
   s.static_framework = true
 
